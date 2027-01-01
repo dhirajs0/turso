@@ -3083,6 +3083,14 @@ impl Connection {
         if self.get_source_database(database_id).initialized() {
             return Ok(());
         }
+        // An open transaction holds page 1, so SQLite does not let the pragma change
+        // the page size that the database gets when a write creates it. A later VACUUM
+        // still uses the size, which `next_page_size` above keeps. Before MVCC stopped
+        // creating the database for a read, the `initialized` test above caught this
+        // case in MVCC mode.
+        if !self.has_no_open_transaction_state() {
+            return Ok(());
+        }
         let Some(size) = PageSize::new(size) else {
             return Ok(());
         };

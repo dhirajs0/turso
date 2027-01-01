@@ -35,9 +35,9 @@ expect {
 # the size that page 1 of main gets. Before, the next write to main built
 # page 1 with a usable space larger than its buffer and panicked.
 test temporary-btree-after-page-size-change-on-uncreated-main {
+    PRAGMA page_size = 8192;
     BEGIN;
     SELECT 1 FROM sqlite_schema;
-    PRAGMA page_size = 8192;
     SELECT 1 EXCEPT SELECT 2;
     COMMIT;
     CREATE TABLE m(x);
@@ -47,4 +47,20 @@ test temporary-btree-after-page-size-change-on-uncreated-main {
 expect {
     1
     1
+}
+
+# An open transaction holds page 1, so SQLite ignores PRAGMA page_size until the
+# transaction ends. MVCC used to get this right only because the read created
+# the database; it must still hold now that a read leaves the database uncreated.
+test page-size-inside-a-transaction-is-ignored {
+    BEGIN;
+    SELECT count(*) FROM sqlite_schema;
+    PRAGMA page_size = 8192;
+    COMMIT;
+    CREATE TABLE m(x);
+    PRAGMA page_size;
+}
+expect {
+    0
+    4096
 }
